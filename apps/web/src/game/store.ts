@@ -99,7 +99,11 @@ async function banner(t: Omit<Toast, 'id'>, ms: number, own: boolean) { set({ ba
 async function throwDice(e: { p: string; dice: [number, number]; reach: number }, own: boolean) {
   const { speed, calm } = useSettings.getState(), roll = calm ? 0 : Math.max(380, 1000 / speed);
   set({ dice: { p: e.p, dice: e.dice, reach: e.reach, n: nextId(), roll } }); audio.play('dice');
-  await sleep(roll + (own ? Math.max(1000, 1400 / speed) : Math.max(320, 900 / speed)));
+  await sleep(roll);
+  // on a slow device the dice start late: the time to read them counts from when they really lie still (at most 1.5 seconds later)
+  const moving = [...document.querySelectorAll('.die-throw, .die')].flatMap((e) => e.getAnimations().map((x) => x.finished));
+  await Promise.race([Promise.allSettled(moving), sleep(1500)]);
+  await sleep(own ? Math.max(1000, 1400 / speed) : Math.max(320, 900 / speed));
 }
 
 async function show(e: LogEntry, s: GameState) {

@@ -17,9 +17,16 @@ export function watch(page: Page) {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket connection|net::ERR/.test(m.text())) bad.push(m.text().slice(0, 300)); });
   return bad;
 }
-export const prepare = (page: Page, more: object = {}) => page.addInitScript((more) => {
+/** Without a graphics card (as on GitHub) the processor has to put the whole page together again for every frame of the board: some nine cores' work. Then the board moves on twice a second, and everything else as usual. */
+export const SOFT = !process.env.E2E_CHANNEL;
+export const prepare = (page: Page, more: object = {}) => page.addInitScript(({ more, soft }) => {
+  if (soft) {
+    const real = window.requestAnimationFrame.bind(window);
+    // the board's loop is the one that reads `frameloop`; see loop() in @react-three/fiber
+    window.requestAnimationFrame = (f) => (/frameloop/.test(String(f)) ? window.setTimeout(() => real(f), 500) : real(f));
+  }
   if (!localStorage.getItem('lj-settings')) localStorage.setItem('lj-settings', JSON.stringify({ state: { lang: 'en', music: 0, sfx: 0, muted: true, quality: 'low', speed: 4, largeText: false, calm: true, name: 'Tester', seenHelp: true, ...more }, version: 0 }));
-}, more);
+}, { more, soft: SOFT });
 
 /** Opens the new-game screens and starts. */
 export async function start(page: Page, o: { rounds?: number; bots?: number; simultaneous?: boolean; add?: boolean; world?: string } = {}) {
@@ -68,7 +75,7 @@ export async function step(page: Page, acts: { left: number; planned?: string })
 }
 /** Plays until the condition holds. */
 export async function playUntil(page: Page, done: (what: string | false) => Promise<boolean> | boolean, limit = 75_000, before?: () => Promise<void>) {
-  const end = Date.now() + limit, acts: { left: number; planned?: string } = { left: 2 };
+  const end = Date.now() + limit * (SOFT ? 2 : 1), acts: { left: number; planned?: string } = { left: 2 };
   while (Date.now() < end) { await before?.(); const what = await step(page, acts); if (await done(what)) return; }
   throw new Error(`Not finished in time, round ${await page.evaluate(() => document.querySelector('main')?.getAttribute('data-round') ?? document.body.innerText.slice(0, 200))}`);
 }
