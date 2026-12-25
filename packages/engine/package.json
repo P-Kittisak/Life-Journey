@@ -1,0 +1,3 @@
+{ "name": "@lj/engine", "private": true, "version": "1.0.0", "type": "module", "exports": "./src/index.ts",
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run" },
+  "devDependencies": { "@lj/content": "*", "typescript": "5.9", "vitest": "^3", "@types/node": "^24" } }

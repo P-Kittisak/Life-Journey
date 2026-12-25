@@ -1,0 +1,62 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: journey }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U test" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run build:server
+      - run: npm run typecheck
+      - run: npm test
+        env: { TEST_DATABASE_URL: "postgresql://test:test@localhost:5432/journey", TEST_REDIS_URL: "redis://localhost:6379" }
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run build:server
+      - name: Start the game server
+        run: |
+          node tools/local.mjs --temp > server.log 2>&1 &
+          curl --retry 60 --retry-delay 1 --retry-all-errors -fsS http://localhost:3400/api/v1/health
+        working-directory: apps/server
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: browser-tests, path: "apps/web/playwright-report\napps/web/test-results\napps/server/server.log" }
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/env.mjs
+      - run: docker compose up -d --build --wait --wait-timeout 180 web
+      - run: curl -fsS http://localhost:8080/api/v1/health
+      - if: failure()
+        run: docker compose logs

@@ -1,0 +1,870 @@
+// Tables of LIFE JOURNEY. docs/DATABASE.md explains what each group is for.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum GameStatus {
+  lobby
+  playing
+  over
+  left
+
+  @@map("game_status")
+}
+
+// ---------------------------------------------------------------- people
+
+/// An account. Guests have no email and no password until they register.
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  email        String?        @unique @db.VarChar(254)
+  passwordHash String?        @map("password_hash")
+  guest        Boolean        @default(false)
+  lastSeenAt   DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  profile      UserProfile?
+  settings     UserSettings?
+  tokens       RefreshToken[]
+  rooms        GameRoom[]
+  seats        GamePlayer[]
+  saves        GameSave[]
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("users")
+}
+
+/// What others may see, and the record over all games.
+model UserProfile {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(24)
+  games     Int      @default(0)
+  wins      Int      @default(0)
+  best      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([best(sort: Desc)])
+  @@map("user_profiles")
+}
+
+/// Choices that follow the account to every device.
+model UserSettings {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lang      String   @default("th") @db.VarChar(2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("user_settings")
+}
+
+/// One link of a sign-in. Each works once; `family` ties a chain together so that a stolen one ends the whole chain.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family    String    @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([family])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------- games
+
+/// One game. `state` is the truth: every step locks this row, applies the rules and writes it back.
+model Game {
+  id             String        @id @default(uuid()) @db.Uuid
+  status         GameStatus    @default(lobby)
+  config         Json
+  contentVersion String        @map("content_version")
+  state          Json?
+  version        Int           @default(0)
+  round          Int           @default(0)
+  deadline       DateTime?     @db.Timestamptz(3)
+  startedAt      DateTime?     @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime?     @map("finished_at") @db.Timestamptz(3)
+  room           GameRoom?
+  players        GamePlayer[]
+  turns          GameTurn[]
+  actions        GameAction[]
+  events         GameEvent[]
+  saves          GameSave[]
+  transactions   Transaction[]
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, deadline])
+  @@map("games")
+}
+
+/// The way into a game: a code, a host and the seats.
+model GameRoom {
+  id        String   @id @default(uuid()) @db.Uuid
+  gameId    String   @unique @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  hostId    String   @map("host_id") @db.Uuid
+  host      User     @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  code      String   @unique @db.Char(6)
+  open      Boolean  @default(false)
+  matched   Boolean  @default(false)
+  max       Int      @default(4)
+  bots      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([hostId])
+  @@index([open])
+  @@map("game_rooms")
+}
+
+/// A seat at a game. Computer players have no user.
+model GamePlayer {
+  id            String                  @id @default(uuid()) @db.Uuid
+  gameId        String                  @map("game_id") @db.Uuid
+  game          Game                    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  userId        String?                 @map("user_id") @db.Uuid
+  user          User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  pid           String
+  seat          Int
+  name          String                  @db.VarChar(24)
+  ready         Boolean                 @default(false)
+  away          Boolean                 @default(false)
+  leftAt        DateTime?               @map("left_at") @db.Timestamptz(3)
+  score         Int?
+  rank          Int?
+  character     Character?
+  wallet        PlayerWallet?
+  transactions  Transaction[]
+  loan          Loan?
+  trades        InvestmentTransaction[]
+  careers       PlayerCareer[]
+  education     PlayerEducation[]
+  properties    PlayerProperty[]
+  businesses    Business[]
+  relationships Relationship[]
+  friendships   Friendship[]            @relation("mine")
+  friendOf      Friendship[]            @relation("theirs")
+  pets          Pet[]
+  quests        PlayerQuest[]
+  achievements  PlayerAchievement[]
+  actions       GameAction[]
+  turns         GameTurn[]
+  events        GameEvent[]
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([gameId, pid])
+  @@unique([gameId, userId])
+  @@index([userId])
+  @@map("game_players")
+}
+
+/// Which turns were played, and when.
+model GameTurn {
+  id        String      @id @default(uuid()) @db.Uuid
+  gameId    String      @map("game_id") @db.Uuid
+  game      Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  playerId  String?     @map("player_id") @db.Uuid
+  player    GamePlayer? @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  round     Int
+  version   Int
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([gameId, round])
+  @@index([playerId])
+  @@map("game_turns")
+}
+
+/// Everything people did. The id comes from their device, so the same action is never done twice.
+model GameAction {
+  id        String     @id @default(uuid()) @db.Uuid
+  gameId    String     @map("game_id") @db.Uuid
+  game      Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  playerId  String     @map("player_id") @db.Uuid
+  player    GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  clientId  String     @map("client_id") @db.Uuid
+  version   Int
+  type      String     @db.VarChar(24)
+  payload   Json
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([gameId, clientId])
+  @@index([gameId, version])
+  @@index([playerId])
+  @@map("game_actions")
+}
+
+/// Story events, world events and results as they happened.
+model GameEvent {
+  id        String      @id @default(uuid()) @db.Uuid
+  gameId    String      @map("game_id") @db.Uuid
+  game      Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  playerId  String?     @map("player_id") @db.Uuid
+  player    GamePlayer? @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  round     Int
+  kind      String      @db.VarChar(16)
+  key       String
+  data      Json?
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([gameId, round])
+  @@index([playerId])
+  @@map("game_events")
+}
+
+/// A snapshot that the host can go back to.
+model GameSave {
+  id        String   @id @default(uuid()) @db.Uuid
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  round     Int
+  state     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([gameId])
+  @@index([userId])
+  @@map("game_saves")
+}
+
+// ---------------------------------------------------------------- characters
+
+/// Who a player is in one game.
+model Character {
+  id         String               @id @default(uuid()) @db.Uuid
+  playerId   String               @unique @map("player_id") @db.Uuid
+  player     GamePlayer           @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  roleId     String               @map("role_id") @db.Uuid
+  role       CharacterRole        @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  background String               @db.VarChar(32)
+  look       Json
+  worldId    String?              @map("world_id") @db.Uuid
+  world      World?               @relation(fields: [worldId], references: [id], onDelete: SetNull)
+  node       String?
+  stats      CharacterStats?
+  skills     CharacterSkill[]
+  inventory  CharacterInventory[]
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([roleId])
+  @@index([worldId])
+  @@map("characters")
+}
+
+/// The six roles.
+model CharacterRole {
+  id         String      @id @default(uuid()) @db.Uuid
+  key        String      @unique
+  nameKey    String      @map("name_key")
+  data       Json
+  characters Character[]
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("character_roles")
+}
+
+/// Health and mind at the end of the last round.
+model CharacterStats {
+  id           String    @id @default(uuid()) @db.Uuid
+  characterId  String    @unique @map("character_id") @db.Uuid
+  character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  health       Float
+  happiness    Float
+  energy       Float
+  stress       Float
+  hygiene      Float
+  intelligence Float
+  social       Float
+  xp           Float
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("character_stats")
+}
+
+model CharacterSkill {
+  id          String    @id @default(uuid()) @db.Uuid
+  characterId String    @map("character_id") @db.Uuid
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  skill       String    @db.VarChar(16)
+  level       Float
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([characterId, skill])
+  @@map("character_skills")
+}
+
+/// Things, relics and cards a character holds.
+model CharacterInventory {
+  id          String    @id @default(uuid()) @db.Uuid
+  characterId String    @map("character_id") @db.Uuid
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  kind        String    @db.VarChar(8)
+  item        String
+  quantity    Int
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([characterId, kind, item])
+  @@map("character_inventory")
+}
+
+// ---------------------------------------------------------------- worlds (filled from packages/content by the seed)
+
+model World {
+  id         String          @id @default(uuid()) @db.Uuid
+  key        String          @unique
+  position   Int
+  nameKey    String          @map("name_key")
+  descKey    String          @map("desc_key")
+  locations  WorldLocation[]
+  economy    WorldEconomy?
+  unlock     WorldUnlock?
+  events     WorldEvent[]
+  characters Character[]
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("worlds")
+}
+
+model WorldLocation {
+  id         String     @id @default(uuid()) @db.Uuid
+  worldId    String     @map("world_id") @db.Uuid
+  world      World      @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  key        String     @unique
+  nameKey    String     @map("name_key")
+  descKey    String     @map("desc_key")
+  x          Float
+  z          Float
+  facilities String[]
+  hidden     Boolean    @default(false)
+  jobs       Job[]
+  properties Property[]
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([worldId])
+  @@map("world_locations")
+}
+
+model WorldEconomy {
+  id         String   @id @default(uuid()) @db.Uuid
+  worldId    String   @unique @map("world_id") @db.Uuid
+  world      World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  currencyId String   @map("currency_id") @db.Uuid
+  currency   Currency @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  cost       Float
+  wage       Float
+  tax        Float
+  volatility Float
+  ticket     Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([currencyId])
+  @@map("world_economies")
+}
+
+/// What it takes to travel to a world.
+model WorldUnlock {
+  id        String   @id @default(uuid()) @db.Uuid
+  worldId   String   @unique @map("world_id") @db.Uuid
+  world     World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  rule      Json
+  textKey   String   @map("text_key")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("world_unlocks")
+}
+
+/// Festivals, storms and booms. Without a world they can happen anywhere.
+model WorldEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  worldId   String?  @map("world_id") @db.Uuid
+  world     World?   @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  key       String   @unique
+  titleKey  String   @map("title_key")
+  rounds    Int
+  good      Boolean
+  data      Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([worldId])
+  @@map("world_events")
+}
+
+// ---------------------------------------------------------------- money
+
+model Currency {
+  id           String         @id @default(uuid()) @db.Uuid
+  code         String         @unique @db.VarChar(8)
+  symbol       String
+  rate         Float
+  economies    WorldEconomy[]
+  transactions Transaction[]
+  wallets      PlayerWallet[]
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("currencies")
+}
+
+/// Money in the base currency, and the currency of the world the player is in.
+model PlayerWallet {
+  id         String     @id @default(uuid()) @db.Uuid
+  playerId   String     @unique @map("player_id") @db.Uuid
+  player     GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  currencyId String     @map("currency_id") @db.Uuid
+  currency   Currency   @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  balance    BigInt
+  savings    BigInt
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([currencyId])
+  @@map("player_wallets")
+}
+
+/// Every change of money, never edited. `key` is the number of the entry within its game.
+model Transaction {
+  id         String     @id @default(uuid()) @db.Uuid
+  gameId     String     @map("game_id") @db.Uuid
+  game       Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  playerId   String     @map("player_id") @db.Uuid
+  player     GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  currencyId String     @map("currency_id") @db.Uuid
+  currency   Currency   @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  key        String
+  type       String     @db.VarChar(24)
+  amount     BigInt
+  local      Float 
+  balance    BigInt
+  textKey    String     @map("text_key")
+  round      Int
+  event      String?
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([gameId, key])
+  @@index([playerId, createdAt])
+  @@index([currencyId])
+  @@map("transactions")
+}
+
+model Loan {
+  id        String     @id @default(uuid()) @db.Uuid
+  playerId  String     @unique @map("player_id") @db.Uuid
+  player    GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  balance   BigInt
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("loans")
+}
+
+model InvestmentAsset {
+  id         String                  @id @default(uuid()) @db.Uuid
+  key        String                  @unique
+  nameKey    String                  @map("name_key")
+  kind       String                  @db.VarChar(12)
+  price      Float
+  drift      Float
+  volatility Float
+  dividend   Float                   @default(0)
+  trades     InvestmentTransaction[]
+  createdAt  DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("investment_assets")
+}
+
+model InvestmentTransaction {
+  id        String          @id @default(uuid()) @db.Uuid
+  playerId  String          @map("player_id") @db.Uuid
+  player    GamePlayer      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  assetId   String          @map("asset_id") @db.Uuid
+  asset     InvestmentAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  quantity  Int
+  price     Float
+  round     Int
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([playerId])
+  @@index([assetId])
+  @@map("investment_transactions")
+}
+
+// ---------------------------------------------------------------- work and study
+
+/// A place that hires, on one career ladder.
+model Job {
+  id          String         @id @default(uuid()) @db.Uuid
+  key         String         @unique
+  locationId  String         @map("location_id") @db.Uuid
+  location    WorldLocation  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  ladder      String         @db.VarChar(24)
+  employerKey String         @map("employer_key")
+  pay         Float
+  partTime    Boolean        @default(false) @map("part_time")
+  careers     PlayerCareer[]
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([locationId])
+  @@index([ladder])
+  @@map("jobs")
+}
+
+model CareerLevel {
+  id        String   @id @default(uuid()) @db.Uuid
+  ladder    String   @db.VarChar(24)
+  category  String   @db.VarChar(16)
+  level     Int
+  titleKey  String   @map("title_key")
+  pay       Float
+  education Int
+  skill     Float
+  stress    Float
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([ladder, level])
+  @@map("career_levels")
+}
+
+/// Jobs held. The open one has no end.
+model PlayerCareer {
+  id          String     @id @default(uuid()) @db.Uuid
+  playerId    String     @map("player_id") @db.Uuid
+  player      GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  jobId       String     @map("job_id") @db.Uuid
+  job         Job        @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  level       Int
+  performance Float
+  startRound  Int        @map("start_round")
+  current     Boolean
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([playerId])
+  @@index([jobId])
+  @@map("player_careers")
+}
+
+model EducationProgram {
+  id         String            @id @default(uuid()) @db.Uuid
+  key        String            @unique
+  nameKey    String            @map("name_key")
+  kind       String            @db.VarChar(12)
+  cost       Int
+  sessions   Int
+  grants     Int?
+  needs      Int
+  enrolments PlayerEducation[]
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("education_programs")
+}
+
+model PlayerEducation {
+  id        String           @id @default(uuid()) @db.Uuid
+  playerId  String           @map("player_id") @db.Uuid
+  player    GamePlayer       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  programId String           @map("program_id") @db.Uuid
+  program   EducationProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+  left      Int
+  done      Boolean
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, programId])
+  @@index([programId])
+  @@map("player_education")
+}
+
+// ---------------------------------------------------------------- homes and businesses
+
+model Property {
+  id         String           @id @default(uuid()) @db.Uuid
+  key        String           @unique
+  locationId String           @map("location_id") @db.Uuid
+  location   WorldLocation    @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  nameKey    String           @map("name_key")
+  kind       String           @db.VarChar(12)
+  price      Int
+  rent       Int
+  quality    Int
+  owned      PlayerProperty[]
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([locationId])
+  @@map("properties")
+}
+
+model PlayerProperty {
+  id         String            @id @default(uuid()) @db.Uuid
+  playerId   String            @map("player_id") @db.Uuid
+  player     GamePlayer        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  propertyId String            @map("property_id") @db.Uuid
+  property   Property          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  uid        String
+  mode       String            @db.VarChar(8)
+  quality    Int
+  paid       BigInt
+  furniture  PlayerFurniture[]
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, uid])
+  @@index([propertyId])
+  @@map("player_properties")
+}
+
+model Furniture {
+  id        String            @id @default(uuid()) @db.Uuid
+  key       String            @unique
+  nameKey   String            @map("name_key")
+  price     Int
+  placed    PlayerFurniture[]
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("furniture")
+}
+
+model PlayerFurniture {
+  id          String         @id @default(uuid()) @db.Uuid
+  homeId      String         @map("home_id") @db.Uuid
+  home        PlayerProperty @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  furnitureId String         @map("furniture_id") @db.Uuid
+  furniture   Furniture      @relation(fields: [furnitureId], references: [id], onDelete: Restrict)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([homeId])
+  @@index([furnitureId])
+  @@map("player_furniture")
+}
+
+model Business {
+  id           String                @id @default(uuid()) @db.Uuid
+  playerId     String                @map("player_id") @db.Uuid
+  player       GamePlayer            @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  uid          String
+  kind         String                @db.VarChar(24)
+  location     String
+  level        Int
+  reputation   Float
+  satisfaction Float
+  totalProfit  BigInt                @map("total_profit")
+  employees    BusinessEmployee[]
+  books        BusinessTransaction[]
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, uid])
+  @@map("businesses")
+}
+
+/// One row for each filled post.
+model BusinessEmployee {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  post       Int
+  wage       Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([businessId, post])
+  @@map("business_employees")
+}
+
+/// The result of a business for each round.
+model BusinessTransaction {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  round      Int
+  profit     BigInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([businessId, round])
+  @@map("business_transactions")
+}
+
+// ---------------------------------------------------------------- people in a life
+
+/// Between two players of one game: how often one spent time with, or gave something to, the other.
+model Friendship {
+  id        String     @id @default(uuid()) @db.Uuid
+  playerId  String     @map("player_id") @db.Uuid
+  player    GamePlayer @relation("mine", fields: [playerId], references: [id], onDelete: Cascade)
+  friendId  String     @map("friend_id") @db.Uuid
+  friend    GamePlayer @relation("theirs", fields: [friendId], references: [id], onDelete: Cascade)
+  times     Int        @default(0)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, friendId])
+  @@index([friendId])
+  @@map("friendships")
+}
+
+/// With the people who live in the worlds.
+model Relationship {
+  id        String     @id @default(uuid()) @db.Uuid
+  playerId  String     @map("player_id") @db.Uuid
+  player    GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  npc       String
+  affection Float
+  stage     String     @db.VarChar(8)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, npc])
+  @@map("relationships")
+}
+
+model Pet {
+  id        String     @id @default(uuid()) @db.Uuid
+  playerId  String     @map("player_id") @db.Uuid
+  player    GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  position  Int
+  kind      String     @db.VarChar(24)
+  bond      Float
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, position])
+  @@map("pets")
+}
+
+// ---------------------------------------------------------------- goals
+
+model Quest {
+  id        String        @id @default(uuid()) @db.Uuid
+  key       String        @unique
+  titleKey  String        @map("title_key")
+  kind      String        @db.VarChar(12)
+  world     String?
+  goal      Json
+  reward    Json
+  taken     PlayerQuest[]
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("quests")
+}
+
+model PlayerQuest {
+  id        String     @id @default(uuid()) @db.Uuid
+  playerId  String     @map("player_id") @db.Uuid
+  player    GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  questId   String     @map("quest_id") @db.Uuid
+  quest     Quest      @relation(fields: [questId], references: [id], onDelete: Restrict)
+  status    String     @db.VarChar(8)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, questId])
+  @@index([questId])
+  @@map("player_quests")
+}
+
+model Achievement {
+  id        String              @id @default(uuid()) @db.Uuid
+  key       String              @unique
+  nameKey   String              @map("name_key")
+  secret    Boolean             @default(false)
+  goal      Json
+  earned    PlayerAchievement[]
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("achievements")
+}
+
+model PlayerAchievement {
+  id            String      @id @default(uuid()) @db.Uuid
+  playerId      String      @map("player_id") @db.Uuid
+  player        GamePlayer  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  achievementId String      @map("achievement_id") @db.Uuid
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Restrict)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([playerId, achievementId])
+  @@index([achievementId])
+  @@map("player_achievements")
+}
+
+// ---------------------------------------------------------------- texts
+
+/// Every text of the game by key and language.
+model Translation {
+  id        String   @id @default(uuid()) @db.Uuid
+  lang      String   @db.VarChar(2)
+  key       String
+  value     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([lang, key])
+  @@map("translations")
+}
+
+/// Which text belongs to which piece of content, for example worlds / japan / name.
+model LocalizedContent {
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      String   @db.VarChar(24)
+  item      String
+  field     String   @db.VarChar(16)
+  key       String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([kind, item, field])
+  @@index([key])
+  @@map("localized_content")
+}
+
+/// Which version of the content the tables above hold.
+model ContentVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  version   String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("content_versions")
+}

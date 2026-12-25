@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+@custom-variant short (@media (max-height: 500px));
+@custom-variant tall (@media (min-height: 700px));
+@theme {
+  --font-display: 'Mitr', sans-serif;
+  --font-body: 'Anuphan Variable', 'Anuphan', sans-serif;
+  --color-ink: #14324a; --color-soft: #55708a; --color-paper: #eef6f5; --color-card: #ffffff; --color-line: #d3e2e3;
+  --color-guava: #d92f49; --color-guava-deep: #b32640; --color-mango: #ffb52e; --color-mango-deep: #d78800; --color-leaf: #14845f; --color-leaf-deep: #0c5f43;
+  --color-sea: #0f7698; --color-sea-deep: #0f3b52; --color-plum: #6d43a8; --color-bad: #c22f43;
+  --radius-tag: 14px;
+}
+
+@layer base {
+  :root { --world: var(--color-sea); --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); }
+  html, body, #root { height: 100%; }
+  body { font-family: var(--font-body); color: var(--color-ink); background: var(--color-sea-deep); overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; line-height: 1.5; font-size: 15px; }
+  h1, h2, h3, .font-display { font-family: var(--font-display); font-weight: 500; line-height: 1.3; text-wrap: balance; }
+  button { cursor: pointer; font: inherit; color: inherit; touch-action: manipulation; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-mango); outline-offset: 2px; border-radius: 8px; }
+  ::selection { background: var(--color-mango); }
+  .nums { font-variant-numeric: tabular-nums; }
+  [data-large] { font-size: 17px; }
+}
+
+@layer components {
+  /* the pressed-cardboard button used for every main action */
+  .btn { --face: var(--color-card); --edge: #b9cdd0; --text: var(--color-ink); display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-height: 44px; padding: .5em 1.05em; border-radius: 14px; background: var(--face); color: var(--text); font-family: var(--font-display); font-weight: 500; border: 0; box-shadow: 0 4px 0 var(--edge); transition: transform .08s, box-shadow .08s, filter .15s; text-align: center; }
+  .btn:hover:not(:disabled) { filter: brightness(1.04); }
+  .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+  .btn:disabled { background: color-mix(in srgb, var(--face) 32%, #d3dde0); color: rgb(20 50 74 / .72); box-shadow: 0 4px 0 #aebfc4; }
+  .btn-go { --face: var(--color-guava); --edge: var(--color-guava-deep); --text: #fff; }
+  .btn-sun { --face: var(--color-mango); --edge: var(--color-mango-deep); --text: #3b2500; }
+  .btn-leaf { --face: var(--color-leaf); --edge: var(--color-leaf-deep); --text: #fff; }
+  .btn-sm { min-height: 36px; padding: .3em .8em; font-size: .9em; border-radius: 11px; box-shadow: 0 3px 0 var(--edge); }
+  .btn-icon { min-width: 44px; padding: 0; }
+
+  .card { background: var(--color-card); border-radius: 18px; }
+  .field { width: 100%; min-height: 44px; border-radius: 12px; border: 2px solid var(--color-line); background: #fff; padding: .45em .8em; color: var(--color-ink); }
+  .field:focus { border-color: var(--color-sea); outline: 0; }
+
+  /* a travel ticket: two punched notches and a dashed tear line */
+  .ticket { --n: 9px; --at: 68%; background: var(--color-card); border-radius: 14px;
+    mask: radial-gradient(circle var(--n) at var(--at) 0, #0000 98%, #000) , radial-gradient(circle var(--n) at var(--at) 100%, #0000 98%, #000); mask-composite: intersect; }
+  .tear { border-left: 2px dashed var(--color-line); }
+  .stamp { display: inline-block; border: 2.5px solid currentColor; border-radius: 10px; padding: .1em .55em; font-family: var(--font-display); font-weight: 600; transform: rotate(-5deg); opacity: .9; }
+
+  .panel { background: color-mix(in srgb, var(--color-paper) 96%, transparent); border-radius: 22px; box-shadow: 0 10px 34px rgb(8 34 50 / .28); }
+  /* cards that lie on a picture need an edge of their own; those inside a panel do not */
+  [data-scenic] .card { box-shadow: 0 8px 26px rgb(8 34 50 / .22); }
+  [data-scenic] .panel .card { box-shadow: none; }
+  .scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b3c8cc transparent; }
+  .row { display: flex; align-items: center; gap: .6rem; }
+  .grow-0-min { min-width: 0; }
+}
+
+@keyframes pop { from { transform: scale(.85) translateY(10px); opacity: 0; } }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes float-up { to { transform: translateY(-46px); opacity: 0; } }
+@keyframes nudge { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
+.a-pop { animation: pop .28s cubic-bezier(.2, 1.4, .4, 1); }
+.a-rise { animation: rise .26s cubic-bezier(.2, .9, .3, 1); }
+.a-fade { animation: fade .2s; }
+/* the pictures behind the pages move so slowly that it is only felt */
+@keyframes drift { to { transform: scale(1.07) translate(-1.2%, 1%); } }
+.drift { animation: drift 48s ease-in-out infinite alternate; }
+.a-nudge { animation: nudge 1.4s ease-in-out infinite; }
+[data-calm] *, [data-calm] *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* dice: real cubes, turned with css */
+.die-throw { perspective: 800px; animation: throw var(--roll) cubic-bezier(.3, 0, .5, 1) backwards; }
+.die { position: relative; width: var(--d); height: var(--d); transform-style: preserve-3d; transform: rotateX(calc(var(--x) - 12deg)) rotateY(calc(var(--y) + 11deg)); animation: tumble var(--roll) cubic-bezier(.15, .6, .35, 1) backwards; }
+.die-face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 12px; border-radius: 17px; background: linear-gradient(145deg, #fff, #dfe9ec); box-shadow: inset 0 0 0 2px #cfdde0; }
+.die-face i { place-self: center; width: 18px; height: 18px; border-radius: 50%; }
+@keyframes tumble { from { transform: rotateX(-760deg) rotateY(620deg); } }
+@keyframes throw { 0% { transform: translate(-180px, -260px) scale(1.5); opacity: 0; } 30% { opacity: 1; } 55% { transform: translate(0, 26px); } 74% { transform: translate(0, -24px); } 100% { transform: none; } }

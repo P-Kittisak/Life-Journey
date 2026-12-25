@@ -1,0 +1,19 @@
+{
+  "name": "life-journey",
+  "private": true,
+  "version": "1.0.0",
+  "description": "LIFE JOURNEY: Beyond the World - a browser life simulation board game",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run dev -w @lj/web",
+    "dev:server": "npm run local -w @lj/server",
+    "build": "npm run build -w @lj/web",
+    "build:server": "npm run build -w @lj/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "balance": "node tools/balance.ts",
+    "e2e": "npm run e2e -w @lj/web"
+  }
+}

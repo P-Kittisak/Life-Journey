@@ -1,0 +1,3 @@
+{ "name": "@lj/localization", "private": true, "version": "1.0.0", "type": "module", "exports": "./src/index.ts",
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run", "export": "node --no-warnings src/export.ts" },
+  "dependencies": { "@lj/content": "*" }, "devDependencies": { "typescript": "5.9", "@types/node": "^24", "vitest": "^3.2.7" } }

@@ -1,0 +1,112 @@
+# The whole game: docker compose up -d --build
+# Needs a .env file with secrets: `node tools/env.mjs` makes one. docs/DEPLOYMENT.md explains everything.
+name: life-journey
+
+x-logs: &logs { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: journey, POSTGRES_DB: journey, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Run: node tools/env.mjs}" }
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U journey -d journey"], interval: 5s, timeout: 3s, retries: 20 }
+    logging: *logs
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Only queues and messages between servers: nothing here has to survive a restart
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    networks: [data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+    logging: *logs
+
+  migrate:
+    image: life-journey-server
+    build: { context: ., dockerfile: apps/server/Dockerfile }
+    command: ["npm", "run", "migrate"]
+    environment: &database { DATABASE_URL: "postgresql://journey:${POSTGRES_PASSWORD}@postgres:5432/journey" }
+    networks: [data]
+    depends_on: { postgres: { condition: service_healthy } }
+    logging: *logs
+
+  server:
+    image: life-journey-server
+    build: { context: ., dockerfile: apps/server/Dockerfile }
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *database
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: "${JWT_SECRET:?Run: node tools/env.mjs}"
+      WEB_ORIGINS: "${WEB_ORIGINS:-http://localhost:8080}"
+      TRUST_PROXY: "${TRUST_PROXY:-1}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-true}"
+      COOKIE_SAMESITE: "${COOKIE_SAMESITE:-strict}"
+      API_DOCS: "${API_DOCS:-true}"
+    networks: [data, front]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    stop_grace_period: 20s
+    logging: *logs
+
+  web:
+    image: life-journey-web
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-8080}:8080"]
+    networks: [front]
+    depends_on: { server: { condition: service_healthy } }
+    logging: *logs
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    init: true
+    entrypoint: ["sh", "/backup.sh"]
+    environment: { PGHOST: postgres, PGUSER: journey, PGDATABASE: journey, PGPASSWORD: "${POSTGRES_PASSWORD}", KEEP_DAYS: "${BACKUP_KEEP_DAYS:-14}" }
+    volumes: ["./infra/backup.sh:/backup.sh:ro", "${BACKUP_DIR:-./backups}:/backups"]
+    networks: [data]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    logging: *logs
+
+  # --- docker compose --profile monitoring up -d
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    volumes: ["./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./infra/alerts.yml:/etc/prometheus/alerts.yml:ro", "prometheus:/prometheus"]
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    networks: [front]
+    logging: *logs
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    environment: { GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-}", GF_USERS_ALLOW_SIGN_UP: "false", GF_ANALYTICS_REPORTING_ENABLED: "false", GF_ANALYTICS_CHECK_FOR_UPDATES: "false" }
+    volumes: ["./infra/grafana/provisioning:/etc/grafana/provisioning:ro", "./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro", "grafana:/var/lib/grafana"]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    networks: [front]
+    logging: *logs
+
+  # --- docker compose --profile https up -d   (needs DOMAIN, WEB_ORIGINS=https://DOMAIN and TRUST_PROXY=2)
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    environment: { DOMAIN: "${DOMAIN:-localhost}" }
+    volumes: ["./infra/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    networks: [front]
+    logging: *logs
+
+networks:
+  front:
+  data: { internal: true }
+volumes:
+  postgres:
+  prometheus:
+  grafana:
+  caddy:

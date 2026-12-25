@@ -1,0 +1,20 @@
+# Shown in Prometheus under Alerts. To be told by mail or chat, add an Alertmanager (docs/DEPLOYMENT.md).
+groups:
+  - name: life-journey
+    rules:
+      - alert: ServerDown
+        expr: up{job="server"} == 0 or absent(up{job="server"})
+        for: 1m
+        annotations: { summary: "A game server does not answer" }
+      - alert: ManyErrors
+        expr: sum(rate(lj_http_seconds_count{status=~"5.."}[5m])) / sum(rate(lj_http_seconds_count[5m])) > 0.02
+        for: 5m
+        annotations: { summary: "More than 2% of the requests fail" }
+      - alert: SlowSteps
+        expr: histogram_quantile(0.95, sum by (le) (rate(lj_step_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        annotations: { summary: "One game step in twenty takes longer than half a second" }
+      - alert: MuchMemory
+        expr: lj_process_resident_memory_bytes > 1.2e9
+        for: 10m
+        annotations: { summary: "A game server uses more than 1.2 GB" }

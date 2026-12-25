@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="LIFE JOURNEY: Beyond the World. เกมกระดานจำลองชีวิต เล่นได้ทั้งคอมและมือถือ ไทย/English" />
+    <meta name="theme-color" content="#0f3b52" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <title>LIFE JOURNEY: Beyond the World</title>
+    <style>
+      html, body { margin: 0; background: #0f3b52; }
+      #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: #fff; font: 600 20px/1.2 system-ui, sans-serif; letter-spacing: .04em; }
+      #boot i { width: 34px; height: 34px; border-radius: 9px; background: #ffb52e; animation: roll 1.1s cubic-bezier(.6,0,.3,1) infinite; }
+      @keyframes roll { 50% { transform: translateY(-14px) rotate(180deg); } 100% { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { #boot i { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"><div id="boot"><i></i>LIFE JOURNEY</div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
