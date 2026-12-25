@@ -40,8 +40,7 @@ test('a game goes on after the page is closed', async ({ page }) => {
 
 test('buying a thing costs money and puts it in the bag', async ({ page }) => {
   await start(page, { bots: 0 });
-  const acts = { left: 0 };
-  while ((await page.locator('[data-main=end]:not(:disabled)').count()) === 0) await step(page, acts);
+  await page.locator('[data-main=roll]:not(:disabled)').click({ force: true }); await expect(page.locator('[data-main=end]:not(:disabled)')).toBeVisible(); // and stay in Bangkok, which has a shop
   const before = await cash(page);
   await page.locator('[data-panel=here]').getByRole('tab', { name: 'Shop' }).click();
   await page.locator('[data-panel=here] [data-act=buy]:not(:disabled)').first().click();

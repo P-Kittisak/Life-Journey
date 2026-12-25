@@ -67,8 +67,8 @@
 @keyframes drift { to { transform: scale(1.07) translate(-1.2%, 1%); } }
 .drift { animation: drift 48s ease-in-out infinite alternate; }
 .a-nudge { animation: nudge 1.4s ease-in-out infinite; }
-[data-calm] *, [data-calm] *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+[data-calm] *, [data-calm] *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
 
 /* dice: real cubes, turned with css */
 .die-throw { perspective: 800px; animation: throw var(--roll) cubic-bezier(.3, 0, .5, 1) backwards; }

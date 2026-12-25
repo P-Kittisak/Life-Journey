@@ -35,7 +35,7 @@ test('a game controller moves the focus, presses and rolls', async ({ page }) =>
     const pad = { connected: true, index: 0, id: 'test', mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
     Object.assign(window, { pad }); navigator.getGamepads = () => [pad] as never;
   });
-  const press = async (i: number) => { for (const on of [true, false]) { await page.evaluate(([i, on]) => { (window as unknown as { pad: { buttons: { pressed: boolean }[] } }).pad.buttons[i as number]!.pressed = on as boolean; }, [i, on]); await page.waitForTimeout(80); } };
+  const press = async (i: number) => { for (const on of [true, false]) { await page.evaluate(([i, on]) => { (window as unknown as { pad: { buttons: { pressed: boolean }[] } }).pad.buttons[i as number]!.pressed = on as boolean; return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); }, [i, on]); } }; // held for two frames, however slow they are
   await start(page, { bots: 0 });
   await page.evaluate(() => dispatchEvent(new Event('gamepadconnected')));
   await expect(page.locator('[data-main=roll]:not(:disabled)')).toBeVisible();

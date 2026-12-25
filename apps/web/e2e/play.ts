@@ -24,6 +24,8 @@ export const prepare = (page: Page, more: object = {}) => page.addInitScript(({ 
     const real = window.requestAnimationFrame.bind(window);
     // the board's loop is the one that reads `frameloop`; see loop() in @react-three/fiber
     window.requestAnimationFrame = (f) => (/frameloop/.test(String(f)) ? window.setTimeout(() => real(f), 500) : real(f));
+    // the pictures behind the pages stand still for the same reason
+    addEventListener('DOMContentLoaded', () => { document.head.append(Object.assign(document.createElement('style'), { textContent: '.drift { animation: none !important }' })); });
   }
   if (!localStorage.getItem('lj-settings')) localStorage.setItem('lj-settings', JSON.stringify({ state: { lang: 'en', music: 0, sfx: 0, muted: true, quality: 'low', speed: 4, largeText: false, calm: true, name: 'Tester', seenHelp: true, ...more }, version: 0 }));
 }, { more, soft: SOFT });
