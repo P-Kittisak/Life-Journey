@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, prepare, start, step, test } from './play.ts';
+import { cash, expect, prepare, start, step, test } from './play.ts';
 
 /** Listens to what really leaves the page: the loudest sample in a short while. */
 const hear = (page: Page) => page.addInitScript(() => {
@@ -22,6 +22,14 @@ test('music plays after the first press, and falls silent when muted', async ({ 
   await expect.poll(() => loud(page), { timeout: 15_000 }).toBeLessThan(0.001);
 });
 
+test('earning money sounds like coins', async ({ page }) => {
+  await prepare(page, { muted: false, sfx: 0.8 });
+  // the coins are the only high square waves in the game
+  await page.addInitScript(() => { const w = window as unknown as { coins: number }, real = OscillatorNode.prototype.start; w.coins = 0; OscillatorNode.prototype.start = function (this: OscillatorNode, ...a) { if (this.type === 'square') w.coins++; return real.apply(this, a); }; });
+  await start(page, { bots: 0 }); await page.locator('[data-main=roll]:not(:disabled)').click({ force: true }); await expect(page.locator('[data-main=end]:not(:disabled)')).toBeVisible();
+  const before = await cash(page), coins = () => page.evaluate(() => (window as unknown as { coins: number }).coins); expect(await coins()).toBe(0);
+  await page.locator('[data-panel=here] [data-act=freelance]').click(); await expect.poll(() => cash(page)).toBeGreaterThan(before); await expect.poll(coins).toBe(2); // one coin sound is two notes
+});
 test('settings are kept after a reload', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: 'Settings' }).click();
   const box = page.getByRole('dialog'); await box.getByRole('switch', { name: /text/i }).click();

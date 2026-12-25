@@ -91,7 +91,7 @@ test('keyboard: space rolls, numbers open panels', async ({ page }) => {
 });
 
 for (const o of [{ speed: 1, calm: false }, { speed: 2, calm: false }, { speed: 4, calm: false }, { speed: 4, calm: true }]) test(`the dice stop and show what was rolled, speed ${o.speed}${o.calm ? ', calm' : ''}`, async ({ page }) => {
-  await prepare(page, o); await start(page, { bots: 1 }); await expect(page.locator('[data-main=roll]:not(:disabled)')).toBeVisible();
+  await prepare(page, o); await start(page, { bots: 1 }); expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lj-settings')!).state)).toMatchObject(o); await expect(page.locator('[data-main=roll]:not(:disabled)')).toBeVisible();
   await page.evaluate(() => {
     const seen = ((window as unknown as { seen: object }).seen = { ms: 0, faces: '', rolled: '' }), look = (last: number) => requestAnimationFrame((now) => {
       const box = document.querySelector<HTMLElement>('[data-dice]'), dice = [...document.querySelectorAll('.die')];

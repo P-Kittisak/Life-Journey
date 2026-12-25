@@ -28,6 +28,7 @@ With Docker: `node tools/env.mjs`, then `docker compose up -d --build`, then htt
 
 ## What is in it
 
+- A one-minute trailer on the first visit, and from the menu whenever you like
 - 5 worlds: Thailand, Japan, Global Cities, Mystery Lands, Outer Space, each with its own prices, jobs, people, events and dangers
 - Careers, study, homes, businesses, investments, friends and love, pets, travel, quests, fate cards, achievements, and a score with 11 parts so that no single path always wins
 - Turns one by one or everybody at once, versus or co-op, 10 to 50 rounds, computers at three levels

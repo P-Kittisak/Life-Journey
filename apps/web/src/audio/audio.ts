@@ -8,7 +8,7 @@ const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 class Sounds {
   private ctx: AudioContext | null = null;
   private music!: GainNode; private sfx!: GainNode; private room!: ConvolverNode; private wet!: GainNode; private hiss!: AudioBuffer;
-  private name = 'menu'; private timer = 0; private beat = 0; private at = 0; private fade: GainNode | null = null; private turn = 0;
+  private name = 'menu'; private timer = 0; private beat = 0; private at = 0; private fade: GainNode | null = null; private turn = 0; private hushed = false;
   /** Browsers only allow sound after the first tap or key. */
   constructor() { const start = () => { this.start(); for (const e of ['pointerdown', 'keydown'] as const) removeEventListener(e, start); }; for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, start); document.addEventListener('visibilitychange', () => { if (document.hidden) void this.ctx?.suspend(); else void this.ctx?.resume(); }); useSettings.subscribe(() => this.levels()); }
 
@@ -22,9 +22,11 @@ class Sounds {
     this.hiss = c.createBuffer(1, c.sampleRate, c.sampleRate); const h = this.hiss.getChannelData(0); for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1;
     this.levels(true); this.play_(this.name);
   }
+  /** Silence while something else has the ear, such as the film. */
+  hush(on: boolean) { this.hushed = on; this.levels(on); }
   private levels(now = false) {
     if (!this.ctx) return; const s = useSettings.getState(), t = this.ctx.currentTime, k = now ? 0.01 : 0.12;
-    this.music.gain.setTargetAtTime(s.muted ? 0 : s.music * 0.55, t, k); this.sfx.gain.setTargetAtTime(s.muted ? 0 : s.sfx * 0.7, t, k);
+    this.music.gain.setTargetAtTime(s.muted || this.hushed ? 0 : s.music * 0.55, t, k); this.sfx.gain.setTargetAtTime(s.muted || this.hushed ? 0 : s.sfx * 0.7, t, k);
   }
 
   // ---- music

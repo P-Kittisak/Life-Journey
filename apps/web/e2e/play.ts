@@ -27,7 +27,10 @@ export const prepare = (page: Page, more: object = {}) => page.addInitScript(({ 
     // the pictures behind the pages stand still for the same reason
     addEventListener('DOMContentLoaded', () => { document.head.append(Object.assign(document.createElement('style'), { textContent: '.drift { animation: none !important }' })); });
   }
-  if (!localStorage.getItem('lj-settings')) localStorage.setItem('lj-settings', JSON.stringify({ state: { lang: 'en', music: 0, sfx: 0, muted: true, quality: 'low', speed: 4, largeText: false, calm: true, name: 'Tester', seenHelp: true, ...more }, version: 0 }));
+  // each call counts once in a tab: a later one adds to the earlier, and a reload keeps what the game has saved since
+  const key = `prepared ${JSON.stringify(more)}`; if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1');
+  const old = (JSON.parse(localStorage.getItem('lj-settings') ?? 'null') as { state: object } | null)?.state ?? { lang: 'en', music: 0, sfx: 0, muted: true, quality: 'low', speed: 4, largeText: false, calm: true, name: 'Tester', seenHelp: true, seenFilm: true };
+  localStorage.setItem('lj-settings', JSON.stringify({ state: { ...old, ...more }, version: 0 }));
 }, { more, soft: SOFT });
 
 /** Opens the new-game screens and starts. */

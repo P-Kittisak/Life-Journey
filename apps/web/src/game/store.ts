@@ -68,7 +68,7 @@ async function play() {
   while (queue.length) {
     const { log, state } = queue.shift()!, before = get().state, me = get().me;
     showDeltas(before, state, me);
-    set({ state, picked: null });
+    set({ state, picked: null }); count(log, me);
     for (const e of log) { await show(e, state); if (mine !== generation) return; }
     set({ shown: places(state) });
   }
@@ -106,6 +106,10 @@ async function throwDice(e: { p: string; dice: [number, number]; reach: number }
   await sleep(own ? Math.max(1000, 1400 / speed) : Math.max(320, 900 / speed));
 }
 
+/** What one step did to the player's money. It sounds once, however many payments there were (wages, tax, rent). */
+let money: { first: LogEntry | undefined; net: number } = { first: undefined, net: 0 };
+function count(log: LogEntry[], me: string | null) { const mine = log.flatMap((e) => (e.t === 'tx' && e.tx.player === me ? [e] : [])); money = { first: mine[0], net: mine.reduce((n, e) => n + e.tx.amount, 0) }; }
+
 async function show(e: LogEntry, s: GameState) {
   const { me } = get(), own = 'p' in e && e.p === me;
   switch (e.t) {
@@ -138,7 +142,7 @@ async function show(e: LogEntry, s: GameState) {
       else { audio.play(e.tone === 'bad' ? 'bad' : 'tick'); toast({ key: e.key, ...(e.params && { params: e.params }), tone: e.tone }); }
       break;
     }
-    case 'tx': if (own) audio.play(e.tx.amount > 0 ? 'coin' : 'pay'); break;
+    case 'tx': if (e === money.first) audio.play(money.net > 0 ? 'coin' : 'pay'); break;
     case 'did': if (e.text) line(s, { p: e.p, key: e.text, ...(e.params && { params: e.params }), tone: 'info' }); if (own) { if (e.text) toast({ key: e.text, ...(e.params && { params: e.params }), tone: 'info' }); await beat(120, true); } else await beat(230, false); break;
     case 'quest': line(s, { p: e.p, key: 'feed.quest', params: { quest: engine.x.by.quests.get(e.quest)!.title }, tone: 'good' }); if (own) { audio.play('quest'); toast({ key: 'feed.quest', params: { quest: engine.x.by.quests.get(e.quest)!.title }, tone: 'good' }); } break;
     case 'achievement': line(s, { p: e.p, key: 'feed.achievement', params: { name: engine.x.by.achievements.get(e.id)!.name }, tone: 'good' }); if (own) { audio.play('achievement'); toast({ key: 'feed.achievement', params: { name: engine.x.by.achievements.get(e.id)!.name }, tone: 'good' }); } break;
