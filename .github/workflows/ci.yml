@@ -46,7 +46,7 @@ jobs:
           node tools/local.mjs --temp > server.log 2>&1 &
           curl --retry 60 --retry-delay 1 --retry-all-errors -fsS http://localhost:3400/api/v1/health
         working-directory: apps/server
-      - run: npm run e2e -- --shard ${{ matrix.part }}/3
+      - run: npm run e2e -w @lj/web -- --shard ${{ matrix.part }}/3
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: "browser-tests-${{ matrix.part }}", path: "apps/web/playwright-report\napps/web/test-results\napps/server/server.log" }
