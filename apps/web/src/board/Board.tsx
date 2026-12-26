@@ -5,6 +5,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import { useGame } from '../game/store.ts';
 import { useSettings } from '../lib/settings.ts';
 import { Person, whereabouts } from './People.tsx';
+import { Finish } from './finish.ts';
 import { useQuality } from './quality.ts';
 import { Air, Land, Lights } from './Scenery.tsx';
 import { THEMES } from './themes.ts';
@@ -136,24 +137,31 @@ function Pace({ slower }: { slower: (() => void) | undefined }) {
   return null;
 }
 
+/** Takes over the drawing of each frame for the best quality. */
+function Polish() {
+  const f = useMemo(() => new Finish(), []); useEffect(() => () => f.dispose(), [f]);
+  useFrame((s, dt) => f.render(s.gl, s.scene, s.camera, dt), 1); return null;
+}
+
 const NONE: string[] = [];
 export function Board({ world, found = NONE, dests = NONE, picked = null, onPick, tags = [], pad = ZERO, show = false }: { world: string; found?: string[]; dests?: string[]; picked?: string | null; onPick?: (id: string | null) => void; tags?: Tag[]; pad?: Pad; show?: boolean }) {
   const { tier, slower } = useQuality(), theme = THEMES[world]!, w = useMemo(() => buildWorld(world, found, tier.detail), [world, found, tier.detail]);
-  const focus = useMemo(() => new THREE.Vector3(), []), layer = useRef<HTMLDivElement>(null), players = useGame((s) => s.state?.players), shadows = tier.shadow > 0;
+  const focus = useMemo(() => new THREE.Vector3(), []), layer = useRef<HTMLDivElement>(null), players = useGame((s) => s.state?.players), shadows = tier.shadow > 0, rich = tier.detail > 1;
   const order = useMemo(() => (players && !show ? Object.keys(players).sort() : []), [players, show]);
   return (
     <div className="absolute inset-0 isolate overflow-hidden" style={{ background: theme.sea ? `linear-gradient(${theme.sky[0]}, ${theme.sky[1]} 55%)` : `radial-gradient(90% 70% at 25% 20%, #45307a88, transparent 70%), radial-gradient(70% 60% at 85% 75%, #14577a99, transparent 70%), linear-gradient(${theme.sky[0]}, ${theme.sky[1]})` }}>
-      <Canvas flat shadows="percentage" dpr={[Math.min(1, tier.dpr), tier.dpr]} gl={{ antialias: tier.name !== 'low', alpha: true, powerPreference: 'high-performance' }} camera={{ fov: 38, near: 0.5, far: 220 }} aria-hidden style={{ touchAction: 'none' }}>
+      <Canvas flat shadows="percentage" dpr={[Math.min(tier.sharp, tier.dpr), tier.dpr]} gl={{ antialias: tier.name !== 'low', alpha: true, powerPreference: 'high-performance' }} camera={{ fov: 38, near: 0.5, far: 220 }} aria-hidden style={{ touchAction: 'none' }}>
         {theme.fog > 0 && <fogExp2 attach="fog" args={[theme.sky[1], theme.fog]} />}
         <Lights theme={theme} tier={tier} focus={focus} />
-        <Land w={w} theme={theme} shadows={shadows} />
-        <Air theme={theme} w={w} count={tier.drift} />
-        {players && order.map((id, i) => <Person key={id} id={id} look={players[id]!.look} w={w} shadows={shadows} index={i} />)}
+        <Land w={w} theme={theme} shadows={shadows} rich={rich} />
+        <Air theme={theme} w={w} count={tier.drift} rich={rich} />
+        {players && order.map((id, i) => <Person key={id} id={id} look={players[id]!.look} w={w} shadows={shadows} index={i} rich={rich} />)}
         {!show && <Rings w={w} dests={dests} picked={picked} />}
         <Rig w={w} pad={pad} focus={focus} show={show} />
         {onPick && <Aim w={w} onPick={onPick} dests={dests} />}
         <Follow w={w} tags={tags} layer={layer} />
         <Pace slower={slower} />
+        {tier.finish && <Polish />}
       </Canvas>
       <div ref={layer} className="pointer-events-none absolute inset-0">{tags.map((t) => <div key={t.id} className="absolute top-0 left-0 origin-bottom" style={{ visibility: 'hidden', zIndex: t.z ?? 1 }}>{t.children}</div>)}</div>
     </div>

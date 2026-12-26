@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useGame } from '../game/store.ts';
 import { figure, ride } from './figure.ts';
+import { surface } from './surface.ts';
 import type { BuiltWorld } from './world.ts';
 import { playerColor } from '../lib/look.ts';
 
@@ -20,8 +21,9 @@ function stand(w: BuiltWorld, node: string, id: string, out: THREE.Vector3): THR
   return out;
 }
 
-export function Person({ id, look, w, shadows, index }: { id: string; look: Look; w: BuiltWorld; shadows: boolean; index: number }) {
-  const parts = useMemo(() => figure(look), [look]), root = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), arms = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)] as const, legs = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)] as const, cars = useRef<THREE.Group>(null);
+export function Person({ id, look, w, shadows, index, rich = false }: { id: string; look: Look; w: BuiltWorld; shadows: boolean; index: number; rich?: boolean }) {
+  const skin = rich ? <primitive object={surface()} attach="material" dispose={null} /> : <meshLambertMaterial vertexColors />;
+  const parts = useMemo(() => figure(look, rich), [look, rich]), root = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), arms = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)] as const, legs = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)] as const, cars = useRef<THREE.Group>(null);
   const seen = useRef({ n: 0, t0: 0, yaw: 0, via: '' }), pos = useMemo(() => new THREE.Vector3(), []);
   useFrame((s, dt) => {
     const g = root.current; if (!g) return;
@@ -54,11 +56,11 @@ export function Person({ id, look, w, shadows, index }: { id: string; look: Look
     <group ref={root} visible={false} dispose={null}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.012}><ringGeometry args={[0.2, 0.33, 28]} /><meshBasicMaterial color={playerColor(index)} transparent opacity={0.92} polygonOffset polygonOffsetFactor={-4} /></mesh>
       <group ref={body}>
-        <mesh geometry={parts.body} castShadow={shadows}><meshLambertMaterial vertexColors /></mesh>
-        {[-1, 1].map((s, i) => <mesh key={`a${s}`} ref={arms[i]} geometry={parts.arm} position={[s * 0.19, parts.shoulder, 0]} castShadow={shadows}><meshLambertMaterial vertexColors /></mesh>)}
-        {[-1, 1].map((s, i) => <mesh key={`l${s}`} ref={legs[i]} geometry={parts.leg} position={[s * 0.085, parts.hip, 0]} castShadow={shadows}><meshLambertMaterial vertexColors /></mesh>)}
+        <mesh geometry={parts.body} castShadow={shadows}>{skin}</mesh>
+        {[-1, 1].map((s, i) => <mesh key={`a${s}`} ref={arms[i]} geometry={parts.arm} position={[s * 0.19, parts.shoulder, 0]} castShadow={shadows}>{skin}</mesh>)}
+        {[-1, 1].map((s, i) => <mesh key={`l${s}`} ref={legs[i]} geometry={parts.leg} position={[s * 0.085, parts.hip, 0]} castShadow={shadows}>{skin}</mesh>)}
       </group>
-      <group ref={cars}>{(['bus', 'train', 'ship', 'plane', 'spacecraft'] as const).map((v) => <mesh key={v} name={v} geometry={ride(v)!.geo} visible={false} castShadow={shadows}><meshLambertMaterial vertexColors /></mesh>)}</group>
+      <group ref={cars}>{(['bus', 'train', 'ship', 'plane', 'spacecraft'] as const).map((v) => <mesh key={v} name={v} geometry={ride(v, rich)!.geo} visible={false} castShadow={shadows}>{skin}</mesh>)}</group>
     </group>
   );
 }

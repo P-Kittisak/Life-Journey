@@ -37,3 +37,4 @@ Do not commit, push or publish without being asked. Use Node 24: `export PATH="$
 - Not checked: a real phone or tablet, Safari and Firefox, a real game controller, a public server with a real domain, GitHub Actions (nothing has been pushed). No load test.
 - Balance at 20 rounds, 96 games of six computers: wins 10 to 28 % per personality (even would be 17 %), builder and balanced ahead. At 10 rounds explorer and balanced lead with about 30 %.
 - `npm audit` reports problems only in development tools.
+- 2026-12-26: graphics level Ultra and detailed models for high and ultra. Building a board takes about 0.2 to 0.8 s at detail 2 on this PC (0.02 to 0.3 s before). Not checked: high and ultra on a real phone or an integrated graphics chip.

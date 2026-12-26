@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { type Lang, setLang } from './i18n.ts';
 
-export type Quality = 'auto' | 'low' | 'medium' | 'high';
+export type Quality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
 export interface Settings {
   lang: Lang; music: number; sfx: number; muted: boolean; quality: Quality; speed: 1 | 2 | 4; largeText: boolean; calm: boolean; name: string; seenHelp: boolean; seenFilm: boolean;
   set: (p: Partial<Omit<Settings, 'set'>>) => void;

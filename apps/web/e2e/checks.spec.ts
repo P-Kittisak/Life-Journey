@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { cash, expect, prepare, start, step, test } from './play.ts';
+import { cash, expect, prepare, SOFT, start, step, test } from './play.ts';
 
 /** Listens to what really leaves the page: the loudest sample in a short while. */
 const hear = (page: Page) => page.addInitScript(() => {
@@ -71,4 +71,16 @@ for (const lang of ['en', 'th']) test(`accessibility, in ${lang} @layout`, async
     if (await tab.count()) { if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click(); await expect(page.locator(`[data-panel=${id}]`)).toBeVisible(); await look(id); }
   }
   expect([...new Set(found)]).toEqual([]);
+});
+
+test('the finest pictures can be chosen, and draw every world', async ({ page }) => {
+  test.skip(SOFT, 'needs a real graphics card'); test.setTimeout(150_000);
+  await page.goto('/'); await page.getByRole('button', { name: 'Settings' }).click(); await page.getByRole('radio', { name: 'Ultra', exact: true }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lj-settings')!).state.quality)).toBe('ultra');
+  for (const world of ['thailand', 'japan', 'global', 'mystery', 'space']) {
+    await start(page, { bots: 0, world }); await page.waitForTimeout(700);
+    // the picture is finer than the screen, and not one flat colour
+    const [wide, shown, png] = [await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.width), await page.locator('canvas').first().evaluate((c) => c.clientWidth), await page.locator('canvas').first().screenshot()];
+    expect(wide).toBeGreaterThan(shown * 1.4); expect(png.length).toBeGreaterThan(300_000);
+  }
 });

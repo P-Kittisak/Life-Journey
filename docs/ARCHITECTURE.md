@@ -26,6 +26,8 @@ Content is data with a Thai and an English text next to each other. Loading it t
 
 - `game/store.ts` holds the current state and plays the log step by step. `game/` drives local games, `net/` online ones; screens do not know the difference.
 - `board/` is the only 3D part. Trees, houses and tiles are instanced or merged. Quality follows the measured frame rate unless it is fixed in the settings.
+  - Levels (`quality.ts`): low and medium draw the plain models. High (detail 2) has leaves, window frames, street furniture (`details.ts`) and surfaces with patterns and relief (`surface.ts`). Ultra adds 1.5x supersampling, shaded corners and glow (`finish.ts`). Automatic starts at high on computers and at medium on touch devices, and never picks ultra.
+  - `Kit` tags every part with a surface number (`SURF`); `KNOWN` in `surface.ts` turns the colours used by `landmarks.ts` into surfaces, so a new landmark gets its material from its colour.
 - `screens/Play.tsx` has separate layouts for wide screens, phones upright and phones sideways, not one layout that is squeezed.
 - The service worker keeps the app for offline use. It never answers for `/api` or `/socket.io`.
 
