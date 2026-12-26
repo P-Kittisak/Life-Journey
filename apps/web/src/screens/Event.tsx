@@ -5,7 +5,7 @@ import { engine } from '../lib/engine.ts';
 import { money, useT } from '../lib/i18n.ts';
 import { Btn, Modal, Pill } from '../ui/kit.tsx';
 
-const LOOK: Record<string, [Icon, string]> = { personal: [Heart, '#c9406e'], career: [Briefcase, '#14845f'], finance: [Coins, '#b47400'], social: [UsersThree, '#2560c4'], travel: [Airplane, '#087d75'], disaster: [CloudLightning, '#b32640'], world: [GlobeHemisphereEast, '#0f7698'], space: [Planet, '#3b3a8f'], mystery: [Sparkle, '#6d43a8'], promotion: [Briefcase, '#14845f'] };
+const LOOK: Record<string, [Icon, string]> = { personal: [Heart, '#c9406e'], career: [Briefcase, '#14845f'], finance: [Coins, '#9c6400'], social: [UsersThree, '#2560c4'], travel: [Airplane, '#087d75'], disaster: [CloudLightning, '#b32640'], world: [GlobeHemisphereEast, '#0f7698'], space: [Planet, '#3b3a8f'], mystery: [Sparkle, '#6d43a8'], promotion: [Briefcase, '#14845f'] };
 
 /** The story card for whatever just happened, and the answer to it. */
 export function EventCard() {

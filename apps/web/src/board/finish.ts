@@ -17,7 +17,8 @@ const SHADE = /* glsl */ `${EYE} uniform mat4 lens; uniform float reach;
       float u = (float(i) + .5) / 18., a = turn + float(i) * 2.39996, d = reach * u * u + .02; vec3 s = p + n * .012 + (vec3(cos(a), sin(a), 0.) * sqrt(u) + n * (.25 + .55 * fract(float(i) * .618))) * d;
       vec4 q = lens * vec4(s, 1.); vec3 hit = eye(q.xy / q.w * .5 + .5); float gap = hit.z - s.z; sum += step(.006, gap) * smoothstep(1., 0., (gap - reach * .5) / reach);
     }
-    gl_FragColor = vec4(vec3(1. - sum / 18.), 1.);
+    // nothing to see that far away, only seams between the clouds
+    gl_FragColor = vec4(vec3(1. - sum / 18. * smoothstep(62., 48., -p.z)), 1.);
   }`;
 const LAST = /* glsl */ `${EYE} uniform sampler2D picture, shade; uniform float power;
   void main() {
@@ -25,7 +26,7 @@ const LAST = /* glsl */ `${EYE} uniform sampler2D picture, shade; uniform float 
     for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) { vec2 uv = vUv + vec2(x, y) * texel; float w = exp(-abs(eye(uv).z - z) * 9.); sum += textureLod(shade, uv, 0.).r * w; all += w; }
     float open = pow(sum / all, power); c.rgb *= mix(vec3(.55, .6, .78) * open + (1. - vec3(.55, .6, .78)) * open * open, vec3(1.), open);
     // bright spots roll off softly, colours get a little deeper
-    vec3 k = max(c.rgb - .8, 0.); c.rgb = min(c.rgb, .8) + .2 * k / (k + .2); float grey = dot(c.rgb, vec3(.2126, .7152, .0722)); c.rgb = max(mix(vec3(grey), c.rgb, 1.1), 0.);
+    vec3 k = max(c.rgb - .92, 0.); c.rgb = min(c.rgb, .92) + .08 * k / (k + .08); float grey = dot(c.rgb, vec3(.2126, .7152, .0722)); c.rgb = max(mix(vec3(grey), c.rgb, 1.1), 0.);
     gl_FragColor = vec4(c.rgb, clamp(c.a, 0., 1.));
     #include <colorspace_fragment>
   }`;

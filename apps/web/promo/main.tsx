@@ -3,13 +3,12 @@ import '@fontsource/mitr/600.css';
 import '@fontsource-variable/anuphan';
 import '../src/styles/index.css';
 import type { Look } from '@lj/engine';
-import { Airplane, Briefcase, CurrencyCircleDollar, DeviceMobile, GameController, GlobeHemisphereEast, GraduationCap, Heart, type Icon, Laptop, Planet, Sparkle, Translate, UsersThree } from '@phosphor-icons/react';
+import { Airplane, Briefcase, CurrencyCircleDollar, DeviceMobile, DiceFive, GameController, GlobeHemisphereEast, GraduationCap, Heart, type Icon, Laptop, Planet, Sparkle, Translate, UsersThree } from '@phosphor-icons/react';
 import { advance } from '@react-three/fiber';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { THEMES } from '../src/board/themes.ts';
-import qr from './qr.svg?raw';
 import { score } from './score.ts';
 import { both, type Cam, camMix, clamp, into, mix, now, out, pop, span, tall, type V3 } from './time.ts';
 import { Bits, Die, Fig, type Pose, skyOf, World } from './world.tsx';
@@ -209,10 +208,10 @@ function Finale({ t }: { t: number }) {
       <World world="thailand" cam={camEnd}>{(g) => { const p = g.at.get('phuket')!, y = p.y + (g.tops.get('phuket') ?? 0.15); return <>{CAST.map((l, i) => { const x = (i - 2.5) * (tall ? 0.5 : 0.72); return <Fig key={i} look={l} pose={(t): Pose => ({ at: [p.x + x, y, p.z + 1 - (i % 2) * 0.55], yaw: 0.12, hop: jump(t, 54 + (i % 2) * 0.25, 0.42) * (1 - span(t, 57.6, 58.2)), wave: 1 })} />; })}<Bits n={260} shape="paper" colors={CONF} f={burst(54, [p.x, 0.5, p.z - 1], 1.1, 1.4)} /><Bits n={200} shape="paper" colors={CONF} f={burst(56, [p.x + 1, 0.5, p.z - 1.4], 1.1, 1.4)} /></>; }}</World>
       <div className="absolute inset-0" style={{ background: tall ? 'linear-gradient(#0a2c40c0, #0a2c4055 56%, #0a2c4000 70%)' : 'linear-gradient(#0a2c40a0, #0a2c4030 62%, #0a2c4000 80%)' }} />
       <div className="absolute inset-x-0 grid justify-items-center" style={{ top: tall ? 150 : 56 }}><Logo t={t} at={54.02} size={tall ? 190 : 136} /><Sub size={tall ? 54 : 44} k={span(t, 54.6, 54.9)} style={{ marginTop: 14 }}>ชีวิตของคุณ ทางของคุณ จักรวาลของคุณ</Sub></div>
-      <div className="absolute" style={{ left: '50%', top: tall ? 760 : 410, width: tall ? 940 : 1180, transform: `translateX(-50%) translateY(${(1 - k) * 700}px) rotate(${mix(6, -1.5, k)}deg) scale(${pulse})`, filter: 'drop-shadow(0 24px 34px #08222f88)' }}>
+      <div className="absolute" style={{ left: '50%', top: tall ? 760 : 410, width: tall ? 940 : 1180, opacity: t < 55 ? 0 : 1, transform: `translateX(-50%) translateY(${(1 - k) * 700}px) rotate(${mix(6, -1.5, k)}deg) scale(${pulse})`, filter: 'drop-shadow(0 24px 34px #08222f88)' }}>
         <div className="ticket flex items-stretch" style={{ '--n': '20px', '--at': tall ? '66%' : '75%', borderRadius: 30 } as CSSProperties}>
-          <div style={{ width: tall ? '66%' : '75%', padding: tall ? '34px 36px' : '30px 50px' }}><div className="font-display" style={{ fontWeight: 600, fontSize: tall ? 94 : 104, lineHeight: 1.15, color: '#d92f49' }}>เล่นฟรีเลย!</div><div className="font-display" style={{ fontSize: tall ? 36 : 45, fontWeight: 500, whiteSpace: 'nowrap', marginTop: 6 }}>{tall ? <>p-kittisak.github.io<br />/Life-Journey</> : 'p-kittisak.github.io/Life-Journey'}</div></div>
-          <div className="grid flex-1 place-items-center" style={{ borderLeft: '5px dashed var(--color-line)', padding: 24 }}><div style={{ width: tall ? 250 : 208, height: tall ? 250 : 208 }} dangerouslySetInnerHTML={{ __html: qr }} /></div>
+          <div style={{ width: tall ? '66%' : '75%', padding: tall ? '34px 36px' : '30px 50px' }}><div className="font-display" style={{ fontWeight: 600, fontSize: tall ? 94 : 104, lineHeight: 1.15, color: '#d92f49' }}>เล่นฟรีเลย!</div><div className="font-display" style={{ fontSize: tall ? 38 : 45, fontWeight: 500, whiteSpace: 'nowrap', marginTop: 6 }}>เปิดเว็บแล้วเล่นได้ทันที</div></div>
+          <div className="grid flex-1 place-items-center" style={{ borderLeft: '5px dashed var(--color-line)', padding: 24 }}><DiceFive weight="fill" size={tall ? 210 : 196} color="#0f7698" style={{ transform: `rotate(${8 + Math.sin(t * 3) * 5}deg)` }} /></div>
         </div>
       </div>
       <div className="absolute inset-0" style={{ background: '#0a2c40', opacity: fade }} />

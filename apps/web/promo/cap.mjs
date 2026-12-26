@@ -32,7 +32,7 @@ const b = await chromium.launch({ channel: 'msedge', args: ['--ignore-gpu-blockl
 await Promise.all(Object.entries(CLIPS).filter(([n]) => !only || only.split(',').includes(n)).map(async ([name, c]) => {
   const dir = `${out}/${shape}-${name}`; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   const p = await (await b.newContext({ viewport: size, deviceScaleFactor: dpr, serviceWorkers: 'block' })).newPage(); p.on('pageerror', (e) => console.log(name, 'ERR', e.message));
-  await p.addInitScript(clock, c.seed); await p.addInitScript(() => localStorage.setItem('lj-settings', JSON.stringify({ state: { lang: 'th', music: 0, sfx: 0.8, muted: false, quality: 'high', speed: 1, largeText: false, calm: false, name: 'ฟ้า', seenHelp: true }, version: 0 })));
+  await p.addInitScript(clock, c.seed); await p.addInitScript(() => localStorage.setItem('lj-settings', JSON.stringify({ state: { lang: 'th', music: 0, sfx: 0.8, muted: false, quality: 'ultra', speed: 1, largeText: false, calm: false, name: 'ฟ้า', seenHelp: true }, version: 0 })));
   const step = (ms) => p.evaluate((ms) => window.__step(ms), ms), settle = async (n) => { for (let i = 0; i < n; i++) await step(50); }, cues = [], at = (t, f) => cues.push({ t, f });
   if (c.game) { await p.goto(U + '#/new'); await settle(20); for (const s of ['[data-next]', '[data-start]']) { await p.evaluate((s) => document.querySelector(s).click(), s); await settle(20); } await p.waitForTimeout(1500); await settle(60); }
   const click = (s, i = 0) => p.evaluate(([s, i]) => { const e = [...document.querySelectorAll(s)].filter((x) => !x.disabled)[i]; e?.click(); return !!e; }, [s, i]);
